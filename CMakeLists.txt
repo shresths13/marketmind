@@ -315,3 +315,45 @@ if(BUILD_TESTING)
         COMMAND market_differential_tests
     )
 endif()
+
+option(
+    MARKETMIND_BUILD_PYTHON
+    "Build the native Python research interface"
+    OFF
+)
+
+if(MARKETMIND_BUILD_PYTHON)
+    set(PYBIND11_FINDPYTHON ON)
+
+    find_package(
+        Python 3.12 REQUIRED
+        COMPONENTS Interpreter Development.Module
+    )
+
+    find_package(pybind11 CONFIG REQUIRED)
+
+    pybind11_add_module(
+        _marketmind MODULE NO_EXTRAS
+        cpp/bindings/python_module.cpp
+    )
+
+    target_link_libraries(
+        _marketmind PRIVATE marketmind_simulation
+    )
+
+    set_target_properties(
+        _marketmind PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/python"
+    )
+
+    if(BUILD_TESTING)
+        add_test(
+            NAME python_native_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=$<TARGET_FILE_DIR:_marketmind>:${CMAKE_SOURCE_DIR}"
+                ${Python_EXECUTABLE} -m unittest discover
+                -s "${CMAKE_SOURCE_DIR}/tests"
+                -p test_native.py -v
+        )
+    endif()
+endif()
