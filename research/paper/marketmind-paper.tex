@@ -1,0 +1,287 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,graphicx,booktabs,amsmath,amssymb,xcolor,placeins,hyperref}
+\definecolor{ink}{HTML}{163451}
+\hypersetup{colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink,pdftitle={MarketMind: Counterfactual Simulation for Financial AI Reliability},pdfauthor={Shresth Singh}}
+\graphicspath{{../figures/}{research/figures/}{figures/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.90}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.60}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\newcommand{\mmfig}[3]{\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{#1.png}\caption{#2}\label{#3}\end{figure}}
+\title{\textbf{MarketMind: A High-Performance Counterfactual Simulation Framework for Financial AI Reliability and Adversarial Failure Discovery}}
+\author{Shresth Singh\\Independent undergraduate technical project\\University of Massachusetts Amherst}
+\date{December 10, 2026\\\small Technical report draft --- not peer reviewed}
+\begin{document}
+\maketitle
+\begin{abstract}
+Financial machine-learning systems can appear effective in aggregate while making costly individual decisions under changes in liquidity and price dynamics. MarketMind is a research prototype that combines a deterministic C++20 exchange simulator, checkpoint-based counterfactual replay, Python learning algorithms, historical financial data and interactive failure analysis. Two staged native optimizations yield median paired speedups of up to 300.72$\times$ and 2.32$\times$, respectively, on specified synthetic workloads; the final large-history workload reaches approximately 4.15 million timed event steps per second. A retrospective volatility study on five instruments finds that validation-selected ridge regression reduces held-out mean absolute error by 13.42\% relative to a 20-session historical baseline. Temporal block resampling supports the observed improvement within the studied period. In contrast, tabular and fitted-Q execution policies fail to consistently beat a simple passive-first policy. An evolutionary search discovers more severe synthetic failures than equal-budget random search, and native checkpoint replay localizes a selected failure to an initial decision whose replacement reduces simulated shortfall from 43 to 7 ticks per target share. Historical price and quote replays expose further distribution sensitivity without claiming actual historical fills or profits. The prototype includes a Streamlit research interface, a versioned REST API, non-root Docker deployment and hosted cross-platform regression testing. The central contribution is an integrated workflow for finding, reproducing and interpreting policy failures, rather than a claim of profitable or universally optimal trading.
+\end{abstract}
+\textbf{Keywords:} discrete-event simulation; counterfactual replay; financial AI; reinforcement learning; adversarial testing; market microstructure; reproducible systems.
+\clearpage
+\setcounter{tocdepth}{1}
+\tableofcontents
+\bigskip
+\section{Introduction}
+Machine-learning evaluation is often summarized by a single performance number. Such an aggregate is useful, but it may conceal a decision sequence that performs poorly in a particular environment. In financial execution, a policy has to balance the cost of crossing a spread against the risk of delaying an order as the market changes. A favorable average cost can coexist with large tail losses. A system for reliability research must therefore permit controlled experiments on both ordinary and difficult scenarios.
+
+MarketMind addresses this problem by putting a replayable native simulator at the center of the research workflow. The simulator separates the state transition mechanism from the policy selecting an action. A researcher can restore a state from a checkpoint, alter one decision, and compare the original and alternative continuations without modifying the original trajectory. An adversarial scenario generator complements this mechanism by searching for environments in which a frozen policy performs poorly relative to a reference rule.
+
+The project has three related but distinct research strands. First, systems engineering examines correctness and the cost of running a large number of deterministic transitions. Second, retrospective financial forecasting evaluates whether a compact supervised model improves a historical volatility baseline. Third, execution-policy research investigates how learned strategies behave in simulation, including when confronted with historical price trajectories and quotes. The forecasting study is not evidence that the execution policy is profitable, and the public ownership-disclosure adapter is not an input to the reported learning experiments.
+
+\subsection{Research questions}
+\begin{enumerate}
+\item Can native transaction processing be accelerated without losing the tested financial and replay invariants?
+\item Does a validation-selected supervised volatility model improve a fixed historical baseline in a held-out chronological period?
+\item How do learned execution policies compare with simple rules under synthetic and historically driven scenarios?
+\item Can budget-matched adversarial search identify severe policy failures, and can checkpoint replay attribute a realized cost difference to a particular intervention?
+\end{enumerate}
+\subsection{Scope and contributions}
+The contribution is the implementation and evaluation of an integrated research prototype, not a claim that any individual algorithm is new. Its distinguishing combination is native state restoration, empirical data adapters, policy benchmarking, scenario search and an interactive debugger. The measured evidence consists of local benchmark reports, frozen experimental outputs and hosted regression runs. No live order-routing component is required or evaluated. The work is independent, and the university affiliation identifies the author's student status rather than institutional endorsement.
+\section{Related work}
+\subsection{Market simulation and execution}
+Almgren and Chriss \cite{almgren} formulate execution as a trade-off involving market impact and risk. This provides a conceptual basis for comparing the timing and aggressiveness of execution, although MarketMind does not implement or claim to reproduce their analytical model. Nevmyvaka, Feng and Kearns \cite{nevmyvaka} investigate reinforcement learning for trade execution. Their work establishes an important precedent for the application; the focus here is evaluating reliability and explaining specific failures rather than asserting novelty for financial reinforcement learning.
+
+ABIDES \cite{abides} provides an agent-based discrete-event market simulation environment for AI experiments. MarketMind likewise uses an event-driven design, but emphasizes independently restorable simulation checkpoints, native transaction processing and controlled interventions on selected decisions. No head-to-head throughput or fidelity benchmark against ABIDES is reported, and different simulation semantics prevent a fair comparison from raw event rates alone.
+\subsection{Learning and evaluation}
+Tabular Q-learning \cite{watkins} and fitted-Q methods \cite{ernst} motivate the policy families studied here. Fitted-Q methods replace a table with supervised approximations of action values; greater approximation capacity does not guarantee better decisions outside the training distribution. In volatility forecasting, Corsi \cite{corsi} motivates the use of information at multiple temporal scales. The historical-window baselines in this report are not a full replication of the HAR-RV model. Patton \cite{patton} discusses volatility-forecast comparison and robust loss functions including QLIKE. Dependence-aware resampling is motivated by block-bootstrap work for stationary observations \cite{kunsch}. Because overlapping forecast windows and common market shocks create dependencies, treating every instrument-date pair as independent would overstate the effective information in the sample.
+\subsection{Failure discovery}
+Adaptive stress testing \cite{stress} uses simulation and directed search to discover failures. MarketMind draws on this general testing perspective, but its evolutionary search uses excess execution cost as a severity objective rather than estimating the probability of a failure under a calibrated market process. Counterfactual results are conditional on a simulated trajectory and continuation rule. They are not causal estimates of an intervention in an actual exchange, where other participants may respond differently to an order.
+\section{System architecture}
+MarketMind organizes the system into financial data infrastructure, native simulation and reliability experiments, and research interfaces. Figure~\ref{fig:arch} shows the implementation-level relationships. Financial bars are used for the supervised forecasting study; historical price paths and quotes also provide exogenous inputs to execution experiments. SEC disclosure collection is a separate data capability, not a demonstrated source of forecast improvement.
+\mmfig{system-architecture}{System architecture. The Python data layer supports separate forecasting and execution studies. Native simulation is exposed through Python bindings and research interfaces; verification spans the implementation.}{fig:arch}
+\subsection{Native exchange and accounting}
+The C++20 order book supports limit and market orders and price-time priority. Resting orders at a price level occupy a FIFO queue, and orders can be located for cancellation through an active-order index. Order identifiers are retained to enforce uniqueness. The exchange is integrated with a financial ledger and a pre-trade reservation layer that controls available capital and order ownership. This separation matters because a matching-engine result must also have a valid financial interpretation.
+
+For a fill of quantity $q$ at price $p$ in the fee-free accounting abstraction, the expected cash and inventory transfers between buyer and seller are
+\begin{align}
+\Delta C_b=-pq,\quad &\Delta C_s=pq,\\
+\Delta I_b=q,\quad &\Delta I_s=-q.
+\end{align}
+Consequently, the corresponding changes sum to zero across the two accounts. These identities describe the conservation checks for the modeled transfers, not a complete brokerage accounting specification. MarketMind tests multi-fill settlement and rejection paths, including atomic rollback in the tested failure cases. Reservations track resources associated with resting orders; cancellation must release the relevant reserved resources without altering unrelated accounts.
+\subsection{Deterministic runtime and checkpoints}
+An event scheduler defines a consistent processing order. Native snapshots preserve exchange state and historical identifiers; restoration reconstructs active-order indexing and FIFO order. The simulation checkpoint also preserves runtime state necessary for deterministic continuation. A restored branch is independent of its source and of other branches. Tests exercise identical continuations, malformed snapshot rejection, branch lifetime independence and scheduler ordering. The scheduler was checked against reference ordering for 4,096 randomized events; the ledger was exercised with 2,000 randomized settlements and the reservation layer with 2,000 randomized operations. These are test workloads, not exhaustive proofs.
+
+Python bindings expose native simulation functionality through value-oriented observations and checkpoint restoration. This boundary allows learning and data-analysis code to use the simulator without a second independent implementation of the matching engine. Shared concurrent access to a single native simulation and durable checkpoint persistence are not established capabilities in this report.
+\subsection{Data and service interfaces}
+The data layer includes provider adapters, a point-in-time event journal, validation and deduplication, and historical dataset provenance. The journal distinguishes observation from event timestamps. Live-capable streaming includes reconnect and resubscription; a synthetic provider test confirms message delivery and reconnection behavior, but not lossless historical recovery or sustained production performance.
+
+A local Streamlit Time Machine presents market trajectories, decision selection, alternative actions and original versus counterfactual outcomes. The versioned REST service exposes native replay independently of the visual interface. Docker Compose packages both services as non-root Linux processes; the tested deployment binds them locally. There is no claim of public-facing security hardening, authentication or real-money execution infrastructure.
+\section{Performance engineering}
+\subsection{Experimental design}
+Two sequential optimizations address redundant copying in the transaction path. The first removes redundant copying of historical order identifiers. The second replaces exchange cloning with a two-phase execution path. The motivating distinction is between the historical record, the active exchange state and the data affected by an individual transaction. Removing avoidable copies should reduce state-dependent costs, but financial correctness and replay behavior must be preserved.
+
+Each optimization is compared with its own preceding revision using an unchanged benchmark source, six alternating-order benchmark pairs and three trials per invocation. Warm-up invocations are excluded. For pair $j$, let $B_j$ and $O_j$ denote the medians of the baseline and optimized timed event-step rates within that pair. The reported speedup is
+\begin{equation} S=\operatorname{median}_{j=1}^{6}(O_j/B_j). \end{equation}
+The range reports the minimum and maximum observed pair ratios, not a confidence interval. The experiment uses local Apple Silicon hardware. System load and thermal conditions were not fully controlled, and no independent timing replication is claimed. The two comparisons were separate experiments, so multiplying their median ratios is not an independently measured combined speedup.
+The benchmark source defines four initial states as (prior processed identifiers, resting orders): fresh $(0,0)$, moderate history $(1024,0)$, large history $(4096,0)$ and deep book $(4096,512)$. Each trial times 256 order events (128 alternating buyer--seller trades) using the monotonic C++ steady clock. It also measures 30 checkpoint captures and 30 restores after the order workload, with one pending event. The timed event rate is $N/\sum_{i=1}^N d_i$, where $d_i$ is an individually timed event duration in seconds; workload setup, scheduling outside the measured step, validation, output and networking are excluded. The benchmark checks balances, capital reservations, history size and ledger conservation. Nearest-rank percentiles describe measured latency samples; the relatively small checkpoint sample count constrains tail interpretation. See \texttt{benchmarks/benchmark\_market.cpp} and \texttt{docs/PERFORMANCE.md}.
+\begin{table}[!htbp]\centering\small
+\caption{Median paired event-step speedups and observed ranges. Each stage uses its own preceding revision.}\label{tab:speed}
+\begin{tabular}{lrr}\toprule
+Workload & Historical-ID optimization & Two-phase execution\\\midrule
+Fresh & 8.85$\times$ [7.74, 9.31] & 1.66$\times$ [1.29, 1.87]\\
+Moderate history & 76.36$\times$ [72.98, 84.01] & 1.60$\times$ [1.42, 1.79]\\
+Large history & 300.72$\times$ [262.21, 315.78] & 1.59$\times$ [1.53, 1.85]\\
+Deep book & 4.47$\times$ [4.25, 4.63] & 2.32$\times$ [2.11, 2.47]\\\bottomrule
+\end{tabular}
+\end{table}
+\mmfig{performance-speedups}{Native transaction optimization. Error bars indicate observed ranges across six paired comparisons; the horizontal axis is logarithmic.}{fig:performance}
+\subsection{Results and interpretation}
+Table~\ref{tab:speed} and Figure~\ref{fig:performance} show that the historical-ID change produces its largest gain in the large-history case. This is consistent with reducing work that grows with the accumulated ID history. The two-phase execution change produces a smaller additional gain in that workload, while yielding its strongest relative improvement in the deep-book case.
+
+In the second paired experiment the optimized rates reported for fresh, moderate-history, large-history and deep-book workloads are 3,657,562; 3,956,474; 4,145,622; and 56,189 event steps per second, respectively. The large difference between the deep-book and large-history workloads demonstrates why quoting only the fastest result would be misleading. An event step here is a synthetic operation measured within the simulator. The rates exclude real exchange infrastructure, network transport and production order-routing overhead.
+
+The correctness evidence includes regression tests, differential validation of the optimized exchange path and local AddressSanitizer and UndefinedBehaviorSanitizer runs. Leak detection was disabled for macOS compatibility in the reported sanitizer validation. No claim is made that all memory defects or exception paths have been ruled out. Hosted correctness testing establishes portability across the tested environments, not equivalent performance on those environments.
+\section{Historical data and volatility forecasting}
+\subsection{Data and chronology}
+Historical daily bars were collected through Alpaca's IEX feed \cite{alpaca}. The initial split-adjusted dataset contains 3,690 bars: 738 each for AAPL, MSFT, NVDA, TSLA and SPY. IEX is a venue-specific feed, not consolidated market-wide coverage. The feature construction run reports 3,565 usable instrument-date rows, seven features per row, and a five-session forecast horizon. All five instruments contribute 713 rows; the reported calendar alignment found no missing sessions in that dataset. The first and last feature dates are January 31, 2024 and December 2, 2026.
+
+The experiment uses calendar-aware trailing features, chronological partitions and purging to prevent overlapping target horizons from crossing partition boundaries. Validation begins October 14, 2025, and the held-out test begins May 11, 2026. The refit partition contains 2,825 rows; the test contains 715 observations over 143 dates. Split-adjusted historical backfill is retrospective and can differ from a point-in-time archive available on the original observation date. The experiment does not establish a live tradable signal.
+
+The separate SEC adapter uses EDGAR submissions and public ownership filings \cite{sec}. An initial collection parsed five Apple ownership disclosures with eight non-derivative transaction rows. Publication/observation timing must be respected in any future model using such information. No claim about unlawful insider activity is derived from these filings, and ownership features are not part of the reported forecasting result.
+\subsection{Feature and target specification}
+Let $O_t,H_t,L_t,C_t$ denote the completed session open, high, low and close for one instrument, and let $r_t=\log(C_t/C_{t-1})$. Define $V_k(t)=\sqrt{k^{-1}\sum_{j=0}^{k-1}r_{t-j}^2}$. The seven inputs, in implementation order, are
+\begin{align*}
+ x_t=\big(&r_t,\ \log(C_t/C_{t-5}),\ \log(C_t/C_{t-20}),\\
+ &V_5(t),\ V_{20}(t),\ \log(H_t/L_t),\ \log(O_t/C_{t-1})\big).
+\end{align*}
+The prediction target is the nonannualized root-mean-square of the next five close-to-close log returns,
+\begin{equation} y_t=\sqrt{\frac{1}{5}\sum_{j=1}^{5} r_{t+j}^2}.\end{equation}
+This is a daily-return volatility proxy, not a high-frequency realized-volatility measure or a centered sample standard deviation. Feature construction requires 21 consecutive observed closes through $t$ and five future closes for the label, aligned to the XNYS session calendar in New York time. Incomplete windows are skipped rather than imputed. Partition boundaries are the dates at indices $\lfloor0.60D\rfloor$ and $\lfloor0.80D\rfloor$ of the sorted $D$ distinct feature dates. Training and validation rows whose label end meets or crosses their next partition boundary are discarded. The final refit uses all pre-test rows with labels ending strictly before the test boundary.
+\subsection{Models and metrics}
+The study compares historical five- and twenty-session baselines with ridge regression, random forest and gradient boosting. The model choice was made on validation MAE before interpreting test results. If $v_i$ and $\hat v_i$ denote the realized volatility target and prediction, respectively, the two primary error summaries are
+\begin{align}
+\mathrm{MAE} &= \frac{1}{n}\sum_{i=1}^n |v_i-\hat v_i|,\\
+\mathrm{RMSE} &= \sqrt{\frac{1}{n}\sum_{i=1}^n(v_i-\hat v_i)^2}.
+\end{align}
+The recorded results express MAE and RMSE in basis points by multiplying decimal errors by $10^4$. QLIKE uses the variance ratio $u_i=\max(v_i,10^{-6})^2/\max(\hat v_i,10^{-6})^2$ and averages $u_i-\log u_i-1$. Learned forecasts are floored at $10^{-6}$; the historical baselines are the corresponding trailing RMS features.
+
+The implementation pools the instrument-date rows and uses no instrument identifier as an input. Ridge uses training-fitted standardization and regularization $\alpha=10$. Histogram gradient boosting uses 150 iterations, learning rate 0.05, at most 15 leaf nodes, minimum 30 samples per leaf, L2 regularization 1, and no early stopping. Random forest uses 200 trees, maximum depth 8, minimum 15 samples per leaf, 0.8 feature fraction and two jobs. Both tree models use seed 42. Model and historical-baseline selection separately minimize aggregate validation MAE (ties resolved by name). Learned candidates are refitted on eligible pre-test rows before test prediction. These settings are drawn from \texttt{marketmind/research/volatility.py}.
+\begin{table}[!htbp]\centering\small
+\caption{Validation and held-out forecasting results. MAE and RMSE in basis points.}\label{tab:vol}
+\begin{tabular}{lrrrrr}\toprule
+ & \multicolumn{2}{c}{Validation} & \multicolumn{3}{c}{Held-out test}\\\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+Model & MAE & RMSE & MAE & RMSE & QLIKE\\\midrule
+Historical 5d &70.458&95.827&112.730&193.536&1.28240\\
+Historical 20d &58.858&79.731&97.488&154.123&0.74305\\
+Ridge &58.273&77.478&84.406&139.144&0.61710\\
+Gradient boosting &66.851&93.004&89.563&141.727&0.66902\\
+Random forest &64.971&88.039&88.696&139.827&0.64866\\\bottomrule
+\end{tabular}
+\end{table}
+\mmfig{volatility-forecasting}{Held-out forecasting error for historical and learned models. The selected ridge model is evaluated on the same test observations as the baselines.}{fig:vol}
+\subsection{Forecast accuracy and robustness}
+Ridge regression achieves the lowest validation MAE and improves test MAE by 13.42\% relative to the historical 20-session comparator. Its test RMSE and reported QLIKE also improve relative to that baseline. The result favors a simple regularized model over the more flexible tree-based alternatives on this dataset. It does not establish superiority across markets or time periods.
+
+To examine temporal dependence, paired block resampling compares the frozen predictions and reference forecasts across trading dates rather than treating each instrument-date observation as independent. The reported approximate 95\% intervals for relative MAE improvement are [7.15, 20.12]\%, [6.04, 20.94]\% and [5.44, 20.79]\% for 5-, 10- and 20-session blocks. The bootstrap uses 10,000 circular block resamples per block length (seed 42). Absolute losses are aligned by date and instrument, averaged across instruments for each date, then resampled jointly for both models in contiguous circular blocks, truncated to the original number of dates. Each replicate computes $100(1-\mathrm{MAE}_{\mathrm{model}}/\mathrm{MAE}_{\mathrm{baseline}})$; the 2.5th and 97.5th percentiles form the interval. Positive resample fractions are not interpreted as p-values. The finite test period and possible regime changes limit bootstrap interpretation.
+\begin{table}[!htbp]\centering\small
+\caption{Instrument-level held-out MAE and relative improvement. Each row contains 143 observations.}\label{tab:symbols}
+\begin{tabular}{lrrr}\toprule
+Instrument & Historical 20d (bp) & Ridge (bp) & Improvement\\\midrule
+AAPL &72.187&64.647&10.44\%\\
+MSFT &100.773&82.955&17.68\%\\
+NVDA &139.586&113.365&18.78\%\\
+SPY &38.284&37.458&2.16\%\\
+TSLA &136.609&123.604&9.52\%\\\bottomrule
+\end{tabular}
+\end{table}
+\mmfig{volatility-robustness}{Temporal block-bootstrap intervals and instrument-specific improvements in the frozen forecasting experiment.}{fig:robust}
+The leave-one-instrument-out calculation retains the already trained model and recomputes the aggregate result excluding one instrument. The reported improvement remains between 11.27\% and 14.94\% across these exclusions. It is a sensitivity calculation, not a test of training on unseen instruments. A larger universe, multiple time folds and an explicitly point-in-time corporate-action archive would be valuable follow-up tests.
+\section{Execution-policy learning}
+\subsection{Experimental setting}
+The execution environment asks a policy to complete a target quantity over a finite decision horizon. Available actions include waiting, placing passive liquidity and executing aggressively. The terminal action constrains completion. Observations describe quantities, remaining time and simplified market conditions. A synthetic scenario fixes a path of prices and liquidity inputs; the policy changes its own execution state along that path.
+
+For a buy target of $Q$ shares completed through fills $(p_i,q_i)$ with $\sum_iq_i=Q$ and arrival reference price $p_0$, a standard per-share shortfall representation is
+\begin{equation} C=\frac{\sum_i p_iq_i}{Q}-p_0. \end{equation}
+For normalized comparisons, this difference may be expressed as $10^4C/p_0$ basis points. Synthetic experiments report ticks per target share, while historically driven experiments report basis points; these should not be pooled. Negative shortfall indicates favorable simulated execution relative to the chosen reference and is not evidence of a profitable trading strategy. Tail-cost summaries include the 95th percentile and mean of the worst 5\% of costs (CVaR95 convention in the experiment).
+
+The default synthetic tape has eight decision periods, initial reference 10,000 ticks, episode drift sampled from $\{-2,0,2\}$ and subsequent increments equal to drift plus a uniform integer in $[-5,5]$. Half-spreads are sampled from $\{1,2,4\}$ and passive flow from integers 0--4. The environment buys 12 shares in slices of at most three shares, except at the final period when aggressive execution of the remaining quantity is mandatory. Each period replenishes the ask and cancels outstanding orders before advancing; passive flow crosses a submitted passive bid. The observation is $(h,q,b,d)$: remaining periods, remaining shares, current half-spread and sign of the last reference-price change. Future prices and passive flow are not supplied to the policy. Immediate chooses aggressive every period; passive-first chooses passive except at the deadline; paced aggressive chooses aggressive if $q\geq 2h$ or at the deadline and otherwise waits.
+
+For incremental fill cost $c_t$ and fill quantity $f_t$, reward is $r_t=-(c_t-p_0 f_t)/Q$. The sum of rewards equals negative completed shortfall. Tabular Q-learning initializes unseen values at zero, uses learning rate 0.15 and discount 1, and updates
+\begin{equation} Q(s,a)\leftarrow Q(s,a)+0.15\big[r_t+\max_{a'\in A(s')}Q(s',a')-Q(s,a)\big],\end{equation}
+with zero continuation at termination. Training exploration decreases linearly from 0.40 to 0.05 across scenarios; greedy ties prefer the larger action enum (aggressive over passive over wait). The original tabular Q-learning run used 4,000 synthetic training scenarios, then 500 evaluation scenarios. Learning produced 1,554 state-action pairs. Immediate, paced-aggressive and passive-first rules provide simple comparators; comparisons against them are essential because learning adds complexity without necessarily adding value.
+\begin{table}[!htbp]\centering\small
+\caption{Initial synthetic evaluation (500 scenarios). Costs in synthetic ticks per share; lower is better.}\label{tab:rl}
+\begin{tabular}{lrrrr}\toprule
+Policy & Mean & P95 & Worst & Completion\\\midrule
+Immediate &2.233&8.750&11.500&100\%\\
+Paced aggressive &1.923&17.000&24.750&100\%\\
+Passive-first &$-2.096$&9.583&19.833&100\%\\
+Q-learning &$-0.235$&16.250&30.167&100\%\\\bottomrule
+\end{tabular}
+\end{table}
+The learned policy lowers mean cost relative to immediate and paced-aggressive rules but loses to passive-first by 1.861 ticks per share on average. Its worst observed cost and P95 are also worse than passive-first. All policies complete every evaluated order. Completion in this environment is an enforced simulation objective, not a guarantee of real-market liquidity.
+\subsection{Risk-aware and fitted-Q extensions}
+A second experiment uses paired counterfactual outcomes from 1,500 new scenarios to estimate state-action costs. It reports 950 estimated pairs, of which 236 have sufficient support under the implementation's threshold. For each alternative, the training code measures paired completion-cost differences $\Delta=C_a-C_{\mathrm{passive}}$ using passive-first continuation from the same checkpoint. A candidate action must have at least 20 observations and a score $\overline{\Delta}+\lambda\overline{\max(0,\Delta)}<-0.1$ ticks per target share to displace passive-first. The learning behaviors rotate between passive-first, immediate and the frozen Q-policy. Validation on 500 scenarios compares $\lambda\in\{0,0.5,1\}$ and passive-first using
+\begin{equation} J=0.75\overline C+0.25\operatorname{CVaR}_{95}(C),\end{equation}
+where the empirical tail mean averages the largest $\lceil0.05n\rceil$ costs. Ties in selection prefer passive-first; the selected policy is the passive-first baseline. On 1,000 independent synthetic test scenarios the selected policy has mean cost $-1.469$ and CVaR95 12.332 ticks per share, versus 0.308 and 19.782 for the original Q-learning policy. The selected policy ties passive-first by construction. This is a useful negative result: the selection mechanism does not need to endorse a learned strategy when its validation evidence is insufficient.
+
+Fitted-Q variants using ridge and neural approximation were also trained from native counterfactual transitions. The documented protocol uses 1,500 development tapes, 500 validation tapes, 1,000 broad test tapes and 500 narrow transfer tapes. Broad tapes use eight stages, episode drift in $\{-12,-4,0,4,12\}$, integer price noise in $[-15,15]$ and a spread regime sampled from overlapping subsets of $\{1,2,4,8,16,32,64,128,256\}$. Behavior rotates between passive-first, immediate and random feasible actions. At each visited state every feasible action is evaluated on an independent fork to collect its incremental cost $\ell$ and successor. Separate stage-indexed cost models are fitted from the deadline backward via
+\begin{equation} y_h=\ell+\min_{a'\in A(s')}\widehat Q_{h-1}(s',a'),\end{equation}
+with zero continuation for completed episodes. The 12-dimensional input is an action-specific four-element block $(1,q/12,\log_2(b)/8,d)$, with the other eight entries zero. Stage targets are centered and scaled by their standard deviation (floor $10^{-6}$), with inverse scaling at inference. Ridge uses $\alpha=1$. The neural model is a 12--24--16--1 network with ReLU hidden activations, Adam, L2 coefficient 0.001, initial learning rate 0.003, no early stopping, and stage seed $42+h$; the implementation default maximum is 180 iterations. Runtime overrides of that default are not verified here. Policies minimize estimated cost, preferring passive-first on ties. Validation uses the same risk objective $J$. The neural training log reports eight stages and early convergence warnings. In the narrow transfer test, passive-first has mean cost $-1.659$, while neural and ridge fitted-Q have means 2.073 and 2.359. The reported risk objective is 1.596 for passive-first and 7.349 and 5.989 for the neural and ridge variants. This objective is distinct from mean cost and should be interpreted using the experiment's fixed specification. The learned policies do not consistently beat the reference rule. More model complexity is not a substitute for broad training support and prospective validation.
+\mmfig{neural-policy-generalization}{Risk objective comparisons for broad and narrow synthetic tests. The transfer result illustrates sensitivity to the scenario distribution.}{fig:neural}
+\section{Adversarial failure discovery and counterfactual debugging}
+\subsection{Search objective and equal-budget design}
+An adversarial stress test seeks severe behavior in a frozen execution policy. For scenario $z$, define excess cost against a reference policy as
+\begin{equation} F(z)=C(\pi,z)-C(\pi_{\mathrm{ref}},z). \end{equation}
+A higher value represents a more severe relative failure. The experiment compares random search with evolutionary search under matched evaluation budgets. This isolates the benefit of directed search from the benefit of simply running additional scenarios. Each of five paired seeds uses 500 evaluations per algorithm, for 5,000 total evaluations. The search space is eight periods from 10,000 ticks, increments in $[-7,7]$, half-spreads in $\{1,2,4\}$ and passive flows in $\{0,1,2,3,4\}$. Evolutionary search maintains the 20 highest-scoring candidates, selects an elite parent uniformly and replaces one to three randomly chosen tape fields; after the initial elite pool fills, 15\% of proposals are fresh random tapes. Both methods exclude duplicates from the budget. The score is measured against the frozen Q-policy and passive-first on identical tapes, not an estimate of failure probability. The search operates within the synthetic scenario representation and does not infer the frequency of the resulting events in real markets.
+
+The average per-run maximum excess cost is 17.733 ticks per share for random search and 30.300 for evolutionary search, a difference of 12.567. Evolutionary search wins all five paired comparisons. The small number of seeds and dependence within each search trajectory preclude strong claims about population-level superiority. The outcome does support directed search as a useful method for surfacing failure examples within this particular budget and environment.
+\mmfig{adversarial-failure-discovery}{Equal-budget adversarial search. The paired comparisons show the maximum excess cost discovered by each method within each run.}{fig:adversarial}
+\subsection{Intervention semantics}
+Let $s_t$ be the restored state immediately before decision $t$, $a_t$ the chosen action, and $A(s_t)$ the allowed alternatives. Under the same subsequent exogenous scenario and frozen continuation policy $\pi$, denote the final episode cost after replacing that action by $C_t(a;\pi,z)$. Define realized intervention regret as
+\begin{equation} R_t=C_t(a_t;\pi,z)-\min_{a\in A(s_t)}C_t(a;\pi,z). \end{equation}
+By including the original action in the candidate set, the realized regret is nonnegative apart from numerical tolerance. The value depends on the realized path and the continuation rule. It measures a hindsight opportunity in the modeled environment, not a value known at decision time or a proof that another policy would reliably achieve it.
+
+The implemented replay workflow restores independent native checkpoints, changes one selected action, and continues the frozen policy. Tests verify original-action reproduction, prefix preservation, branch independence and valid terminal actions. Keeping the same exogenous path is intentional: it allows conditional comparison of two execution decisions. The assumption also prevents the result from representing a full market-response counterfactual.
+\subsection{Reproduced failure}
+The worst reported evolutionary-search example has seed 81004. The original Q-learning policy initially selects a passive action and then repeatedly waits, completing its remaining order near the deadline. The original cost is 43 ticks per share; passive-first has cost 8.5 in the same synthetic scenario, for an excess cost of 34.5. At decision zero, replacing the original action with an aggressive action and continuing the same frozen policy reduces cost to 7, a realized difference of 36 ticks per share (83.72\% relative reduction in this one episode).
+\mmfig{counterfactual-debugging}{Decision-level counterfactual analysis of the selected worst synthetic failure. The alternative is chosen with hindsight; the improvement is not an expected trading return.}{fig:counter}
+
+This example makes the failure mechanism visible: an early action changes the remaining quantity and subsequent choices. It is more informative than the original scalar shortfall alone. However, the deliberately selected worst case is not representative of typical episodes, and the baseline comparison (43 versus 8.5) must not be confused with the one-action intervention (43 versus 7).
+\section{Historically driven market evaluation}
+\subsection{Intraday price-path replay}
+To move beyond wholly generated price trajectories, a separate experiment uses 10,901 historical intraday bars for AAPL, NVDA and SPY. The report identifies 1,285 historical windows and 155 skipped windows, expands the retained windows across liquidity regimes into 3,855 scenarios and evaluates three policies for 11,565 policy evaluations. The input is one-minute unadjusted IEX bars from April 1--11, 2025, using nonoverlapping eight-minute windows aligned to regular XNYS session openings. Each completed bar supplies its close to a subsequent simulated decision; prices are normalized to $\operatorname{round}(10000 C_t/C_0)$, with half-even rounding. The abundant regime uses half-spread 1 and flow 4 in every period, the scarce regime uses half-spread 4 and flow 0, and the variable regime uses half-spreads $(2,4,1,2,4,2,1,4)$ and flows $(2,0,3,1,4,0,2,3)$. The prices are historically observed; liquidity and execution fills remain synthetic. Several scenarios share the same historical window and should not be treated as independent market observations.
+\begin{table}[!htbp]\centering\small
+\caption{Historically driven execution results. Costs in basis points of arrival price, with simulated fills.}\label{tab:historical}
+\begin{tabular}{lrrr}\toprule
+Policy & Mean & P95 & CVaR95\\\midrule
+Q-learning &2.316&64.500&115.837\\
+Passive-first &1.380&57.000&107.351\\
+Immediate &2.287&32.750&55.098\\\bottomrule
+\end{tabular}
+\end{table}
+\mmfig{execution-policy-reliability}{Execution-policy reliability in synthetic and historically driven scenarios. Panels use different cost units and must be interpreted separately.}{fig:execution}
+The original Q-learning policy has higher mean and tail cost than passive-first. Immediate execution has the lowest reported tail cost, but not the lowest mean cost. In the variable-liquidity regime the Q-learning excess cost over passive-first is 2.434 basis points, higher than in the abundant or scarce regimes. The worst observed historical-path example is an AAPL window on April 9, 2025, with 191.58 basis points excess cost and 130.83 basis points maximum decision regret under the simulation assumptions. These observations motivate further research into robustness rather than the deployment of an execution strategy.
+\subsection{Historical quote calibration}
+A more detailed experiment collects historical IEX bid and ask quotes for AAPL, NVDA and SPY on April 1, 9 and 11, 2025. The collection reports 3,383,424 quotes across 340 API pages. Quote calibration matches 540 decision timestamps with valid observations, reporting median age of about 41 milliseconds and median spread of 9.96 basis points. This is coverage of the requested calibration timestamps, not a measurement of all market liquidity or end-to-end live feed latency. The median spread and extreme values reflect the chosen venue and sample; an IEX quote is not necessarily the national best bid or offer.
+
+The quote-driven study uses seven nonoverlapping eight-minute windows per instrument-session, leaving four trailing samples unused; invalid or incomplete windows are excluded. Midpoints and half-spreads are normalized to 10,000 arrival-midpoint units with half-even rounding and a minimum half-spread of one. The guard selects passive-first whenever the greedy original Q-policy state-action pair is absent from its learned table; presence is not a guarantee of adequate support. The quote-driven study incorporates historical spread and price information while retaining a synthetic execution mechanism. Displayed quote size is not a fill probability, and the experiment does not reconstruct queue positions, hidden liquidity or other participants' response to orders. It reports mean savings of 31.413 normalized basis points for a guarded Q policy relative to the original Q policy, but only 0.882 relative to passive-first. Instrument results are mixed, and some tail-cost measures deteriorate. The small selected set of sessions makes this an exploratory distribution-shift experiment, not an independent confirmation of policy superiority.
+\mmfig{empirical-quote-reliability}{Execution policy comparisons using historical IEX quotes and simulated fills. Lower mean and tail costs are preferable; the guard does not uniformly dominate the simple baseline.}{fig:quotes}
+\section{Reproducibility and verification}
+The project separates benchmark CSVs, frozen synthetic policy artifacts, plotting scripts and local historical-data artifacts. The benchmark and research figures are generated from recorded experiment reports. A provider-dependent study requires authorized access to the corresponding historical data; raw proprietary market data is not intended to be distributed with the repository. Dataset hashes identify the collected artifacts but are not substitutes for a license or access permission.
+
+At commit \texttt{a00a66e}, local validation reported 162 Python regression tests and ten CTest targets. The latter includes Python integration, so the counts should not be added as disjoint tests. Hosted GitHub Actions run \texttt{48523013498} succeeded in all five jobs: Ubuntu x86-64 Debug and Release, macOS ARM64 Debug and Release, and Linux x86-64 container deployment. Local Docker smoke tests also reproduced the 43-to-7 counterfactual result and passed 30 concurrently submitted HTTP requests. This tests request correctness and isolation; it does not establish scalable throughput or prove thread-parallel native execution.
+
+\begin{table}[!htbp]\centering\small
+\caption{Artifact map for reproduction from the repository root. Provider-dependent commands require authorized credentials and data.}\label{tab:repro}
+\begin{tabular}{p{0.32\linewidth}p{0.60\linewidth}}\toprule
+Task & Artifact or entry point\\\midrule
+Native and Python tests & \texttt{scripts/ci\_validate.sh} (Debug or Release)\\
+Paired benchmark analysis & \texttt{benchmarks/compare\_revisions.py};\newline CSVs in \texttt{benchmarks/results/}\\
+Forecasting and robustness & \texttt{scripts/train\_volatility.py};\newline \texttt{scripts/evaluate\_robustness.py}\\
+Execution-policy learning & \texttt{scripts/train\_execution\_agent.py};\newline \texttt{scripts/train\_neural\_execution.py}\\
+Adversarial experiments & \texttt{scripts/search\_adversarial\_scenarios.py};\newline \texttt{scripts/audit\_execution\_agent.py}\\
+Figures & \texttt{scripts/plot\_performance.py};\newline \texttt{scripts/plot\_research.py};\newline \texttt{scripts/plot\_architecture.py}\\
+Deployment & \texttt{compose.yaml};\newline \texttt{scripts/smoke\_deployment.py}\\\bottomrule
+\end{tabular}
+\end{table}
+
+The native benchmark can be reproduced from the repository root with the following documented commands (CMake and Ninja required):
+\begin{verbatim}
+cmake -S . -B build/release -G Ninja \\
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/release --parallel 4
+ctest --test-dir build/release --output-on-failure
+./build/release/market_benchmark
+\end{verbatim}
+For the paired speedup figures, run \texttt{python scripts/plot\_performance.py} against the recorded CSVs. The other figure generators require the recorded research JSON reports and the plotting dependencies. The archived method modules and experiment protocols were checked against the descriptions above; the training entry-point scripts, exact command-line seed ranges and dependency lockfiles were not included in that review archive. The reported experiment counts come from the saved run reports and prior terminal outputs, not a new independent rerun. These distinctions matter for replication.
+The Git history records the development stages. At the architecture-documentation revision \texttt{a680ac4}, 38 local commits and nine research/architecture figures existed. The hosted CI result above refers to the earlier tested revision; later documentation commits require their own CI verification. A secret scan and historical path audit passed at the earlier audited revision, but the absence of automated findings is not proof of the absence of secrets or licensing issues.
+\section{Limitations and future work}
+\textbf{Simulation fidelity.} Fixed exogenous price paths make branch comparisons interpretable but do not model a full endogenous market response. Queue position, fill probabilities, market impact, hidden liquidity and venue routing need more realistic validation. The results do not imply real-money profitability.
+
+\textbf{Statistical scope.} Forecast evidence comes from five deliberately selected instruments and one held-out period. Overlapping targets, cross-asset correlations and regime changes limit statistical inference. Historical quote evaluation uses a small, selected set of dates; selection of a prior failure date makes it particularly unsuitable as a final unseen test. The quote experiments use one venue and synthetic fills.
+
+\textbf{Learning scope.} Tabular Q-learning and neural fitted-Q do not consistently beat passive-first. Validation selection and conservative fallbacks reduce the temptation to deploy an inferior learned policy, but do not establish universal reliability. A future study could pre-register separate development and test scenario generators, use more seeds and calibrate a wider set of environments before evaluation.
+
+\textbf{Systems scope.} The highest native event rate is workload-specific, and the benchmark lacks independent hardware timing replication. Persistent checkpoints, larger-scale branch sharing, controlled memory measurements and Python boundary throughput are future engineering directions. Hosted tests and sanitizers are regression evidence, not a formal correctness or security proof.
+
+\textbf{Data and distribution.} Public ownership disclosures are not evidence of unlawful insider trading. Market-data access and redistribution depend on provider terms. All figures, aggregate results, source provenance and any model artifacts should be reviewed for distribution permission before public release. A real-time synthetic test feed is not evidence of a verified sustained live market stream. The local service is an experimental interface, not a public authenticated trading system.
+
+\textbf{Research integrity.} The manuscript is an independent technical report draft and has not been peer reviewed. No state-of-the-art comparison, first-of-its-kind claim, or external reproduction of the scientific outcomes is established. The project used AI assistance in code and manuscript development. The author is responsible for reviewing the implementation, reported metrics, citations and any external disclosure before submission or publication.
+\section{Conclusion}
+MarketMind demonstrates a research workflow that unifies deterministic simulation, native optimization, financial data ingestion and AI failure investigation. The paired performance experiments identify substantial improvements when redundant state copying is removed. The retrospective forecasting study favors a simple ridge model over the selected historical baseline. The execution experiments provide an equally important negative result: learned policies can lose to simple baselines, particularly under changes in scenario distribution. Directed scenario search and checkpoint interventions expose concrete mechanisms behind those failures.
+
+The value of the prototype is not a promise of market prediction or profitable execution, but the ability to test a policy, reproduce its behavior and investigate why an alternative produced a different modeled outcome. A more rigorous next step is independent reproduction on additional hardware and evaluation on pre-specified, wider and genuinely unseen historical regimes with more realistic execution modeling.
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{almgren} R. Almgren and N. Chriss. Optimal execution of portfolio transactions. \emph{Journal of Risk}, 3(2), 5--39, 2001. \href{https://doi.org/10.21314/JOR.2001.041}{doi:10.21314/JOR.2001.041}.
+\bibitem{nevmyvaka} Y. Nevmyvaka, Y. Feng, and M. Kearns. Reinforcement learning for optimized trade execution. \emph{Proceedings of the 23rd International Conference on Machine Learning}, 2006. \href{https://doi.org/10.1145/1143844.1143929}{doi:10.1145/1143844.1143929}.
+\bibitem{abides} D. Byrd, M. Hybinette, and T. H. Balch. ABIDES: Towards high-fidelity market simulation for AI research. arXiv:1904.12066, 2019. \url{https://arxiv.org/abs/1904.12066}.
+\bibitem{watkins} C. J. C. H. Watkins and P. Dayan. Q-learning. \emph{Machine Learning}, 8, 279--292, 1992. \href{https://doi.org/10.1007/BF00992698}{doi:10.1007/BF00992698}.
+\bibitem{ernst} D. Ernst, P. Geurts, and L. Wehenkel. Tree-based batch mode reinforcement learning. \emph{Journal of Machine Learning Research}, 6, 503--556, 2005. \url{https://www.jmlr.org/papers/v6/ernst05a.html}.
+\bibitem{corsi} F. Corsi. A simple approximate long-memory model of realized volatility. \emph{Journal of Financial Econometrics}, 7(2), 174--196, 2009. \href{https://doi.org/10.1093/jjfinec/nbp001}{doi:10.1093/jjfinec/nbp001}.
+\bibitem{patton} A. J. Patton. Volatility forecast comparison using imperfect volatility proxies. \emph{Journal of Econometrics}, 160(1), 246--256, 2011. \url{https://www.sciencedirect.com/science/article/abs/pii/S030440761000076X}.
+\bibitem{kunsch} H. R. K\"unsch. The jackknife and the bootstrap for general stationary observations. \emph{Annals of Statistics}, 17(3), 1217--1241, 1989. \href{https://doi.org/10.1214/aos/1176347265}{doi:10.1214/aos/1176347265}.
+\bibitem{stress} R. Lee et al. Adaptive stress testing: Finding likely failure events with reinforcement learning. \emph{Journal of Artificial Intelligence Research}, 69, 1165--1201, 2020. \href{https://doi.org/10.1613/jair.1.12190}{doi:10.1613/jair.1.12190}.
+\bibitem{alpaca} Alpaca. Historical stock bars API documentation and market data FAQ. \url{https://docs.alpaca.markets/us/reference/stockbars}. Accessed December 10, 2026.
+\bibitem{sec} U.S. Securities and Exchange Commission. EDGAR application programming interfaces. \url{https://www.sec.gov/search-filings/edgar-application-programming-interfaces}. Accessed December 10, 2026.
+\end{thebibliography}
+\end{document}
