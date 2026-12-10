@@ -339,6 +339,135 @@ void test_invalid_order_rejection() {
     require(market.ledger_reconciles(), "Conservation failed");
 }
 
+
+void test_incremental_history_integrity() {
+    Market market;
+    fund(market);
+
+    std::vector<OrderId> history;
+
+    for (OrderId i = 0; i < 64; ++i) {
+        AgentId seller = i % 2 == 0 ? 1 : 2;
+        AgentId buyer = seller == 1 ? 2 : 1;
+
+        OrderId sell_id = 2 * i + 1;
+        OrderId buy_id = sell_id + 1;
+
+        require(
+            market.submit(
+                seller,
+                limit(sell_id, Side::Sell, 100, 1)
+            ).empty(),
+            "Unexpected resting order execution"
+        );
+
+        auto trades = market.submit(
+            buyer,
+            limit(buy_id, Side::Buy, 100, 1)
+        );
+
+        require(
+            trades.size() == 1 &&
+            trades[0].sell_order_id == sell_id &&
+            trades[0].buy_order_id == buy_id,
+            "Historical workload execution mismatch"
+        );
+
+        history.push_back(sell_id);
+        history.push_back(buy_id);
+
+        require(
+            market.exchange_snapshot().seen_ids == history,
+            "Historical IDs lost during transfer"
+        );
+    }
+
+    require(
+        market.account(1) == Account{10000, 10} &&
+        market.account(2) == Account{10000, 20},
+        "Alternating trades changed balances"
+    );
+
+    static_cast<void>(market.submit(
+        1, limit(129, Side::Buy, 90, 2)
+    ));
+
+    history.push_back(129);
+
+    auto before = market.exchange_snapshot();
+
+    // Reject reuse of a completed order ID.
+    rejects<std::invalid_argument>([&] {
+        static_cast<void>(market.submit(
+            3, limit(1, Side::Buy, 90, 1)
+        ));
+    });
+
+    // Reject reuse of an active order ID.
+    rejects<std::invalid_argument>([&] {
+        static_cast<void>(market.submit(
+            3, limit(129, Side::Buy, 90, 1)
+        ));
+    });
+
+    require(
+        equivalent(before, market.exchange_snapshot()),
+        "Duplicate rejection altered exchange"
+    );
+
+    require(
+        market.available(3) == Account{10000, 20},
+        "Duplicate rejection altered available funds"
+    );
+
+    const auto saved = market.checkpoint();
+
+    Market branch;
+    branch.restore(saved);
+
+    require(branch.cancel(1, 129), "Branch cancel failed");
+
+    require(
+        branch.exchange_snapshot().seen_ids == history,
+        "Cancellation lost historical IDs"
+    );
+
+    require(
+        market.is_active(129),
+        "Branch cancellation affected source"
+    );
+
+    rejects<std::invalid_argument>([&] {
+        static_cast<void>(branch.submit(
+            1, limit(129, Side::Buy, 90, 1)
+        ));
+    });
+
+    static_cast<void>(branch.submit(
+        1, limit(130, Side::Buy, 90, 1)
+    ));
+
+    require(
+        market.exchange_snapshot().seen_ids == history,
+        "Branch submission changed source history"
+    );
+
+    require(
+        branch.exchange_snapshot().seen_ids.size() ==
+            history.size() + 1,
+        "Branch history did not grow"
+    );
+
+    require(
+        branch.ledger_reconciles() &&
+        market.ledger_reconciles(),
+        "Financial conservation failed"
+    );
+
+    std::cout
+        << "Incremental history integrity verified\n";
+}
+
 int main() {
     try {
         test_multi_level_execution();
@@ -347,9 +476,10 @@ int main() {
         test_historical_id_rejection();
         test_atomic_multi_fill_rollback();
         test_invalid_order_rejection();
+        test_incremental_history_integrity();
 
         std::cout
-            << "6 integrated market test cases passed\n"
+            << "7 integrated market test cases passed\n"
             << "Multi-level settlement verified\n"
             << "Atomic multi-fill rollback verified\n";
 

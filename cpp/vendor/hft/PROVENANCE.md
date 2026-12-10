@@ -55,3 +55,12 @@ The original matching and cancellation algorithms are unchanged.
 
 New regression tests validate FIFO preservation, historical ID
 preservation, independent memory ownership, and restored indices.
+
+The MarketMind integration also introduces a private
+active-state transaction clone and history ownership transfer.
+
+These extensions are implemented in
+cpp/src/exchange_transaction.cpp.
+
+The upstream public matching and cancellation algorithms
+remain unchanged.

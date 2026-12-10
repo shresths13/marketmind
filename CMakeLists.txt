@@ -286,3 +286,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         -Wall -Wextra -Wpedantic
     )
 endif()
+
+target_sources(marketmind_exchange PRIVATE
+    cpp/src/exchange_transaction.cpp
+)

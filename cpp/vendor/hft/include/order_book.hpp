@@ -11,6 +11,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace marketmind { class Market; }
+
 namespace hft {
 
 struct PriceLevel {
@@ -50,6 +52,16 @@ public:
     std::vector<PriceLevel> ask_depth() const;
 
 private:
+    friend class marketmind::Market;
+
+    [[nodiscard]] std::unique_ptr<OrderBook>
+    clone_active_state() const;
+
+    void transfer_history_to(
+        OrderBook& staged,
+        std::optional<OrderId> accepted_id
+    );
+
     std::map<Price, std::list<Order>, std::greater<Price>> bids_;
     std::map<Price, std::list<Order>> asks_;
     struct OrderLocation {

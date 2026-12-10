@@ -14,9 +14,7 @@ void Market::register_agent(
 std::unique_ptr<Market::State>
 Market::staged_state() const {
     return std::make_unique<State>(State{
-        hft::OrderBook::from_snapshot(
-            state_->exchange->snapshot()
-        ),
+        state_->exchange->clone_active_state(),
         state_->ledger,
         state_->reservations
     });
@@ -28,6 +26,10 @@ std::vector<hft::Trade> Market::submit(
 ) {
     // All potentially failing operations occur on
     // an independent working state.
+
+    if (state_->exchange->seen_ids_.contains(order.id)) {
+        throw std::invalid_argument("Duplicate order ID");
+    }
 
     auto staged = staged_state();
 
@@ -110,6 +112,11 @@ std::vector<hft::Trade> Market::submit(
     // A single non-throwing pointer swap publishes
     // all exchange and accounting changes together.
 
+    state_->exchange->transfer_history_to(
+        *staged->exchange,
+        order.id
+    );
+
     state_.swap(staged);
 
     return trades;
@@ -132,6 +139,11 @@ bool Market::cancel(
             "Exchange and reservation state disagree"
         );
     }
+
+    state_->exchange->transfer_history_to(
+        *staged->exchange,
+        std::nullopt
+    );
 
     state_.swap(staged);
 
