@@ -246,3 +246,29 @@ if(BUILD_TESTING)
 
     add_test(NAME simulation_tests COMMAND simulation_tests)
 endif()
+
+target_sources(marketmind_market PRIVATE
+    cpp/src/market_checkpoint.cpp
+)
+
+target_sources(marketmind_simulation PRIVATE
+    cpp/src/simulation_checkpoint.cpp
+)
+
+if(BUILD_TESTING)
+    add_executable(checkpoint_tests
+        cpp/tests/test_checkpoint.cpp
+    )
+
+    target_link_libraries(checkpoint_tests PRIVATE
+        marketmind_simulation
+    )
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(checkpoint_tests PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+    endif()
+
+    add_test(NAME checkpoint_tests COMMAND checkpoint_tests)
+endif()

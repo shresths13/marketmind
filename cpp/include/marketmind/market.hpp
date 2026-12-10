@@ -12,6 +12,30 @@ class Market {
 public:
     Market() = default;
 
+    class Checkpoint {
+    public:
+        Checkpoint(const Checkpoint&) = default;
+        Checkpoint& operator=(const Checkpoint&) = delete;
+
+    private:
+        friend class Market;
+
+        Checkpoint(
+            hft::OrderBookSnapshot exchange,
+            const Ledger& ledger,
+            const ReservationBook& reservations
+        );
+
+        hft::OrderBookSnapshot exchange_;
+        Ledger ledger_;
+        ReservationBook reservations_;
+    };
+
+    [[nodiscard]] Checkpoint checkpoint() const;
+
+    void restore(const Checkpoint& checkpoint);
+
+
     Market(const Market&) = delete;
     Market& operator=(const Market&) = delete;
 

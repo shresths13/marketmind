@@ -3,6 +3,7 @@
 #include "marketmind/market.hpp"
 #include "marketmind/event_scheduler.hpp"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -25,6 +26,30 @@ struct EventResult {
 
 class Simulation {
 public:
+    class Checkpoint {
+    public:
+        Checkpoint(const Checkpoint&) = default;
+        Checkpoint& operator=(const Checkpoint&) = delete;
+
+    private:
+        friend class Simulation;
+
+        Checkpoint(
+            const Market& market,
+            const EventScheduler& scheduler,
+            bool started
+        );
+
+        Market::Checkpoint market_;
+        EventScheduler scheduler_;
+        bool started_;
+    };
+
+    [[nodiscard]] Checkpoint checkpoint() const;
+
+    [[nodiscard]] static std::unique_ptr<Simulation>
+    from_checkpoint(const Checkpoint& checkpoint);
+
     void register_agent(AgentId id, Account initial);
 
     EventKey schedule(
