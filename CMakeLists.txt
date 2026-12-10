@@ -128,3 +128,36 @@ if(BUILD_TESTING)
 
     add_test(NAME ledger_tests COMMAND ledger_tests)
 endif()
+
+add_library(marketmind_reservations STATIC
+    cpp/src/reservations.cpp
+)
+
+target_link_libraries(marketmind_reservations PUBLIC
+    marketmind_ledger
+)
+
+set_target_properties(marketmind_reservations PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(marketmind_reservations PRIVATE
+        -Wall -Wextra -Wpedantic
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(reservation_tests
+        cpp/tests/test_reservations.cpp
+    )
+
+    target_link_libraries(reservation_tests PRIVATE
+        marketmind_reservations
+    )
+
+    add_test(
+        NAME reservation_tests
+        COMMAND reservation_tests
+    )
+endif()
