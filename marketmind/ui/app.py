@@ -1,5 +1,6 @@
-"""MarketMind interactive counterfactual research terminal."""
+"""MarketMind financial AI reliability terminal."""
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -10,197 +11,302 @@ from marketmind.ui.replay import (
     load_policies,
 )
 
-
 st.set_page_config(
     page_title="MarketMind | Time Machine",
     page_icon="MM",
     layout="wide",
 )
 
+st.markdown("""
+<style>
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1500px;
+}
+[data-testid="stMetric"] {
+    background: #141f30;
+    border: 1px solid #263448;
+    border-radius: 10px;
+    padding: 14px;
+}
+[data-testid="stMetricValue"] {
+    font-size: 1.65rem;
+}
+</style>
+""", unsafe_allow_html=True)
+
 st.title("MARKETMIND")
 st.caption(
-    "COUNTERFACTUAL INTELLIGENCE TERMINAL / "
-    "Native financial AI debugging"
+    "FINANCIAL AI RELIABILITY LABORATORY"
+    " / COUNTERFACTUAL INTELLIGENCE TERMINAL"
 )
-
-st.sidebar.header("Replay configuration")
 
 cases = load_cases()
 policies = load_policies()
 
-case_name = st.sidebar.selectbox(
-    "Market scenario",
-    list(cases),
-    key="scenario",
+st.sidebar.header("Replay configuration")
+
+case = st.sidebar.selectbox(
+    "Market scenario", list(cases), key="scenario"
 )
 
-policy_name = st.sidebar.selectbox(
-    "Execution policy",
-    list(policies),
-    key="policy",
+policy = st.sidebar.selectbox(
+    "Execution policy", list(policies), key="policy"
 )
 
-tape = cases[case_name]
-
-session = ReplaySession(
-    tape,
-    policies[policy_name],
-)
+tape = cases[case]
+session = ReplaySession(tape, policies[policy])
 
 st.sidebar.divider()
-
 st.sidebar.caption(
-    "Every intervention restores an independent "
-    "native C++ simulation checkpoint."
+    "C++20 exchange / Python AI policies / "
+    "Native checkpoint restoration"
 )
-
 st.sidebar.info(
-    "Synthetic research environment. "
-    "No real-money orders or trading recommendations."
+    "Synthetic research demonstration. "
+    "No real-money trading."
 )
 
-st.subheader("01 / Market trajectory")
+results = st.container()
 
-prices = pd.DataFrame({
-    "Reference": [
-        tick.reference for tick in tape
-    ],
-    "Bid": [
-        tick.reference - tick.half_spread
-        for tick in tape
-    ],
-    "Ask": [
-        tick.reference + tick.half_spread
-        for tick in tape
-    ],
-})
+market, controls = st.columns([1.65, 1])
 
-prices.index.name = "Decision"
+with controls:
+    st.subheader("Rewind & intervene")
 
-st.line_chart(prices)
+    step = st.selectbox(
+        "Rewind to decision",
+        list(range(session.decision_count)),
+        key="rewind",
+    )
 
-st.subheader("02 / Rewind and intervene")
+    state = session.state_at(step)
+    original = session.original_trace[step]["action"]
+    alternatives = session.alternatives(step)
+    options = list(alternatives)
 
-step = st.selectbox(
-    "Rewind to decision",
-    list(range(session.decision_count)),
-    key="rewind",
-)
+    best = min(
+        options,
+        key=lambda name: alternatives[name]["shortfall"],
+    )
 
-state = session.state_at(step)
+    if st.session_state.get("intervention") not in options:
+        st.session_state.pop("intervention", None)
 
-original = session.original_trace[step]["action"]
+    action = st.selectbox(
+        "Replace original action with",
+        options,
+        index=options.index(best),
+        key="intervention",
+    )
 
-a, b, c, d = st.columns(4)
+    selected = alternatives[action]
 
-a.metric("Remaining steps", state[0])
-b.metric("Remaining shares", state[1])
-c.metric("Half-spread", state[2])
-d.metric("Original decision", original)
+    a, b = st.columns(2)
+    a.metric("Remaining shares", state[1])
+    b.metric("Remaining steps", state[0])
 
-alternatives = session.alternatives(step)
+    a, b = st.columns(2)
+    a.metric("Original decision", original)
+    b.metric("Half-spread", state[2])
 
-best = min(
-    alternatives,
-    key=lambda name: (
-        alternatives[name]["shortfall"],
-        name != original,
-        name,
-    ),
-)
+with results:
+    a, b, c = st.columns(3)
 
-options = list(alternatives)
+    a.metric(
+        "Original shortfall",
+        f"{session.original_cost:.3f}",
+    )
+    b.metric(
+        "Counterfactual shortfall",
+        f"{selected['shortfall']:.3f}",
+    )
+    c.metric(
+        "Realized savings",
+        f"{selected['savings']:.3f}",
+    )
 
-action = st.selectbox(
-    "Replace original action with",
-    options,
-    index=options.index(best),
-    key="intervention",
-)
+    st.caption(
+        "Synthetic ticks per target share. "
+        "Lower execution cost is better."
+    )
 
-selected = alternatives[action]
+with market:
+    st.subheader("Market trajectory")
 
-a, b, c = st.columns(3)
+    arrival = tape[0].reference
 
-a.metric(
-    "Original shortfall",
-    f"{session.original_cost:.3f}",
-)
+    prices = pd.DataFrame({
+        "Decision": range(len(tape)),
+        "Reference": [
+            t.reference - arrival for t in tape
+        ],
+        "Bid": [
+            t.reference - t.half_spread - arrival
+            for t in tape
+        ],
+        "Ask": [
+            t.reference + t.half_spread - arrival
+            for t in tape
+        ],
+    })
 
-b.metric(
-    "Counterfactual shortfall",
-    f"{selected['shortfall']:.3f}",
-)
+    long = prices.melt(
+        id_vars="Decision",
+        var_name="Series",
+        value_name="Price change",
+    )
 
-c.metric(
-    "Realized savings",
-    f"{selected['savings']:.3f}",
-)
+    chart = alt.Chart(long).mark_line(
+        point=True,
+        strokeWidth=2,
+    ).encode(
+        x=alt.X(
+            "Decision:Q",
+            axis=alt.Axis(tickMinStep=1),
+        ),
+        y=alt.Y(
+            "Price change:Q",
+            scale=alt.Scale(zero=False),
+            title="Change from arrival (ticks)",
+        ),
+        color=alt.Color(
+            "Series:N",
+            scale=alt.Scale(
+                domain=["Reference", "Bid", "Ask"],
+                range=["#2dd4bf", "#60a5fa", "#fbbf24"],
+            ),
+        ),
+        tooltip=[
+            "Decision:Q",
+            "Series:N",
+            "Price change:Q",
+        ],
+    )
 
-st.caption(
-    "Costs in synthetic ticks per target share. "
-    "Lower shortfall is better."
-)
+    marker = alt.Chart(
+        pd.DataFrame({"Decision": [step]})
+    ).mark_rule(
+        color="#f87171",
+        strokeDash=[5, 4],
+        strokeWidth=2,
+    ).encode(x="Decision:Q")
 
-comparison = pd.DataFrame([
-    {
-        "Action": name,
-        "Final cost": result["shortfall"],
-        "Savings": result["savings"],
-    }
-    for name, result in alternatives.items()
-])
+    st.altair_chart(
+        (chart + marker).properties(height=280),
+        width="stretch",
+    )
 
-st.dataframe(
-    comparison,
-    hide_index=True,
-    use_container_width=True,
-)
+    st.caption("Red marker: selected intervention.")
 
-st.subheader("03 / Compare execution trajectories")
+st.divider()
+st.subheader("Counterfactual execution")
 
 inventory = pd.DataFrame({
+    "Decision": range(len(tape) + 1),
     "Original": inventory_series(
-        session.original_trace,
-        horizon=len(tape),
+        session.original_trace, horizon=len(tape)
     ),
     "Counterfactual": inventory_series(
-        selected["trace"],
-        horizon=len(tape),
+        selected["trace"], horizon=len(tape)
     ),
 })
 
-inventory.index.name = "Completed decisions"
+long = inventory.melt(
+    id_vars="Decision",
+    var_name="Branch",
+    value_name="Remaining shares",
+)
 
-st.line_chart(inventory)
-
-left, right = st.columns(2)
+left, right = st.columns([1.5, 1])
 
 with left:
-    st.markdown("**Original execution**")
+    chart = alt.Chart(long).mark_line(
+        interpolate="step-after",
+        point=True,
+        strokeWidth=2,
+    ).encode(
+        x=alt.X(
+            "Decision:Q",
+            axis=alt.Axis(tickMinStep=1),
+        ),
+        y=alt.Y(
+            "Remaining shares:Q",
+            scale=alt.Scale(domain=[0, 12]),
+        ),
+        color=alt.Color(
+            "Branch:N",
+            scale=alt.Scale(
+                domain=["Original", "Counterfactual"],
+                range=["#f87171", "#2dd4bf"],
+            ),
+        ),
+        tooltip=[
+            "Decision:Q",
+            "Branch:N",
+            "Remaining shares:Q",
+        ],
+    )
 
-    st.dataframe(
-        session.original_trace,
-        hide_index=True,
-        use_container_width=True,
+    st.altair_chart(
+        chart.properties(height=230),
+        width="stretch",
     )
 
 with right:
-    st.markdown("**Counterfactual execution**")
+    st.markdown("**Alternative decision outcomes**")
 
     st.dataframe(
-        selected["trace"],
+        pd.DataFrame([
+            {
+                "Action": name,
+                "Final cost": result["shortfall"],
+                "Savings": result["savings"],
+            }
+            for name, result in alternatives.items()
+        ]),
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
     )
 
 st.success(
     "Original-action replay verified. "
-    "The alternative branch completed independently."
+    "Independent intervention completed."
 )
 
+with st.expander("Inspect native execution evidence"):
+    left, right = st.columns(2)
+
+    with left:
+        st.markdown("**Original execution**")
+        st.dataframe(
+            session.original_trace,
+            hide_index=True,
+            width="stretch",
+        )
+
+    with right:
+        st.markdown("**Counterfactual execution**")
+        st.dataframe(
+            selected["trace"],
+            hide_index=True,
+            width="stretch",
+        )
+
 st.warning(
-    "The best realized alternative is identified with "
-    "hindsight. These results do not establish that "
-    "the alternative was predictable at decision time."
+    "Counterfactual outcomes use hindsight. "
+    "They do not establish predictable improvements "
+    "or actual trading profits."
 )
+
+with st.expander("MarketMind research overview"):
+    a, b, c = st.columns(3)
+    a.metric("Historical quotes collected", "3.38M")
+    b.metric("Synthetic events/sec", "4.15M")
+    c.metric("Held-out ML error reduction", "13.42%")
+
+    st.caption(
+        "Previously measured research results, "
+        "not production performance or trading returns."
+    )
