@@ -1,0 +1,44 @@
+services:
+  api:
+    image: marketmind:local
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "127.0.0.1:8001:8000"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  terminal:
+    image: marketmind:local
+    command:
+      - python
+      - -m
+      - streamlit
+      - run
+      - marketmind/ui/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8502
+      - --server.headless=true
+    ports:
+      - "127.0.0.1:8503:8502"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8502/_stcore/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
