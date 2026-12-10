@@ -1,0 +1,40 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# C++ and build artifacts
+build/
+build-*/
+cmake-build-*/
+CMakeUserPresets.json
+*.o
+*.so
+*.dylib
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Generated research artifacts
+artifacts/
+checkpoints/
+runs/
+data/raw/
+*.parquet
+*.pt
+*.pth
+
+# Local environment
+.DS_Store
+.idea/
+.vscode/
