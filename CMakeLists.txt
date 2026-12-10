@@ -180,3 +180,39 @@ if(BUILD_TESTING)
         COMMAND exchange_snapshot_tests
     )
 endif()
+
+add_library(marketmind_market STATIC
+    cpp/src/market.cpp
+)
+
+target_link_libraries(marketmind_market PUBLIC
+    marketmind_reservations
+)
+
+set_target_properties(marketmind_market PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(marketmind_market PRIVATE
+        -Wall -Wextra -Wpedantic
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(market_tests
+        cpp/tests/test_market.cpp
+    )
+
+    target_link_libraries(market_tests PRIVATE
+        marketmind_market
+    )
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(market_tests PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+    endif()
+
+    add_test(NAME market_tests COMMAND market_tests)
+endif()

@@ -228,21 +228,21 @@ int main() {
         invalid.seen_ids.clear();
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         invalid = state;
         invalid.seen_ids.push_back(30);
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         invalid = state;
         invalid.resting_orders[1].quantity = 0;
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         invalid = state;
@@ -252,14 +252,14 @@ int main() {
         );
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         invalid = state;
         invalid.resting_orders[0].price = 106;
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         invalid = state;
@@ -269,14 +269,14 @@ int main() {
         );
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         invalid = state;
         invalid.resting_orders[1].type = OrderType::Market;
 
         rejects([&] {
-            OrderBook::from_snapshot(invalid);
+            static_cast<void>(OrderBook::from_snapshot(invalid));
         });
 
         require(
