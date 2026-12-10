@@ -348,12 +348,12 @@ if(MARKETMIND_BUILD_PYTHON)
 
     if(BUILD_TESTING)
         add_test(
-            NAME python_native_tests
+            NAME python_integration_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "PYTHONPATH=$<TARGET_FILE_DIR:_marketmind>:${CMAKE_SOURCE_DIR}"
                 ${Python_EXECUTABLE} -m unittest discover
                 -s "${CMAKE_SOURCE_DIR}/tests"
-                -p test_native.py -v
+                -p "test_*.py" -v
         )
     endif()
 endif()
