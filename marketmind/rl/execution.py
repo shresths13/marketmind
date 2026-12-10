@@ -82,7 +82,7 @@ class ExecutionEnvironment:
 
         for tick in self._tape:
             if (
-                not 1 <= tick.half_spread <= 100
+                not 1 <= tick.half_spread <= 1000
                 or not tick.half_spread < tick.reference <= 100000
                 or not 0 <= tick.passive_flow <= 100
             ):
