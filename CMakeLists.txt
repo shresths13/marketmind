@@ -52,3 +52,43 @@ if(BUILD_TESTING)
         COMMAND exchange_regression_tests
     )
 endif()
+
+add_library(marketmind_runtime STATIC
+    cpp/src/event_scheduler.cpp
+)
+
+target_include_directories(marketmind_runtime PUBLIC
+    cpp/include
+)
+
+target_link_libraries(marketmind_runtime PUBLIC
+    marketmind_exchange
+)
+
+set_target_properties(marketmind_runtime PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(marketmind_runtime PRIVATE
+        -Wall -Wextra -Wpedantic
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(scheduler_tests
+        cpp/tests/test_event_scheduler.cpp
+    )
+
+    target_link_libraries(scheduler_tests PRIVATE
+        marketmind_runtime
+    )
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(scheduler_tests PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+    endif()
+
+    add_test(NAME scheduler_tests COMMAND scheduler_tests)
+endif()
