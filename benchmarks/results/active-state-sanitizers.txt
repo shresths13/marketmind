@@ -1,0 +1,23 @@
+Test project /var/folders/g9/c2qmcgns7g1dwyxr3nflsrwm0000gn/T/marketmind-active.Fd5RT4/sanitizer-build
+    Start 1: exchange_regression_tests
+1/9 Test #1: exchange_regression_tests ........   Passed    0.61 sec
+    Start 2: scheduler_tests
+2/9 Test #2: scheduler_tests ..................   Passed    0.31 sec
+    Start 3: ledger_tests
+3/9 Test #3: ledger_tests .....................   Passed    0.27 sec
+    Start 4: reservation_tests
+4/9 Test #4: reservation_tests ................   Passed    0.28 sec
+    Start 5: exchange_snapshot_tests
+5/9 Test #5: exchange_snapshot_tests ..........   Passed    0.28 sec
+    Start 6: market_tests
+6/9 Test #6: market_tests .....................   Passed    0.29 sec
+    Start 7: simulation_tests
+7/9 Test #7: simulation_tests .................   Passed    0.29 sec
+    Start 8: checkpoint_tests
+8/9 Test #8: checkpoint_tests .................   Passed    0.29 sec
+    Start 9: market_differential_tests
+9/9 Test #9: market_differential_tests ........   Passed    7.96 sec
+
+100% tests passed out of 9
+
+Total Test time (real) =  10.60 sec

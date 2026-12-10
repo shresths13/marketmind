@@ -54,6 +54,15 @@ public:
 private:
     friend class marketmind::Market;
 
+    [[nodiscard]] std::vector<Trade>
+    preview_limit(const Order& order) const;
+
+    void commit_limit(
+        const Order& order,
+        const std::vector<Trade>& trades
+    );
+
+
     [[nodiscard]] std::unique_ptr<OrderBook>
     clone_active_state() const;
 

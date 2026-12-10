@@ -290,3 +290,28 @@ endif()
 target_sources(marketmind_exchange PRIVATE
     cpp/src/exchange_transaction.cpp
 )
+
+target_sources(marketmind_exchange PRIVATE
+    cpp/src/exchange_execution.cpp
+)
+
+if(BUILD_TESTING)
+    add_executable(market_differential_tests
+        cpp/tests/test_market_differential.cpp
+    )
+
+    target_link_libraries(market_differential_tests PRIVATE
+        marketmind_market
+    )
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(market_differential_tests PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+    endif()
+
+    add_test(
+        NAME market_differential_tests
+        COMMAND market_differential_tests
+    )
+endif()

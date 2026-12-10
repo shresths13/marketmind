@@ -1,6 +1,8 @@
 #include "marketmind/market.hpp"
 
 #include <stdexcept>
+#include <type_traits>
+#include <utility>
 
 namespace marketmind {
 
@@ -24,33 +26,26 @@ std::vector<hft::Trade> Market::submit(
     AgentId owner,
     const hft::Order& order
 ) {
-    // All potentially failing operations occur on
-    // an independent working state.
-
     if (state_->exchange->seen_ids_.contains(order.id)) {
         throw std::invalid_argument("Duplicate order ID");
     }
 
-    auto staged = staged_state();
+    auto ledger = state_->ledger;
+    auto reservations = state_->reservations;
 
-    staged->reservations.reserve(
-        owner,
-        order,
-        staged->ledger
-    );
+    reservations.reserve(owner, order, ledger);
 
-    auto trades = staged->exchange->submit(order);
+    // Matching is read-only until financial validation
+    // has completed successfully.
+
+    auto trades = state_->exchange->preview_limit(order);
 
     for (const auto& trade : trades) {
         const auto buy =
-            staged->reservations.reservation(
-                trade.buy_order_id
-            );
+            reservations.reservation(trade.buy_order_id);
 
         const auto sell =
-            staged->reservations.reservation(
-                trade.sell_order_id
-            );
+            reservations.reservation(trade.sell_order_id);
 
         if (buy.side != hft::Side::Buy ||
             sell.side != hft::Side::Sell ||
@@ -59,7 +54,6 @@ std::vector<hft::Trade> Market::submit(
             trade.quantity > sell.remaining ||
             trade.price > buy.limit_price ||
             trade.price < sell.limit_price) {
-
             throw std::logic_error(
                 "Execution violated reservation constraints"
             );
@@ -71,53 +65,53 @@ std::vector<hft::Trade> Market::submit(
             );
         }
 
-        staged->ledger.settle({
+        ledger.settle({
             buy.owner,
             sell.owner,
             trade.price,
             trade.quantity
         });
 
-        staged->reservations.consume(
+        reservations.consume(
             trade.buy_order_id,
             trade.quantity
         );
 
-        staged->reservations.consume(
+        reservations.consume(
             trade.sell_order_id,
             trade.quantity
         );
 
         static_cast<void>(
-            staged->reservations.available(
-                buy.owner,
-                staged->ledger
-            )
+            reservations.available(buy.owner, ledger)
         );
 
         static_cast<void>(
-            staged->reservations.available(
-                sell.owner,
-                staged->ledger
-            )
+            reservations.available(sell.owner, ledger)
         );
     }
 
-    if (!staged->ledger.reconciles()) {
+    if (!ledger.reconciles()) {
         throw std::logic_error(
             "Financial conservation violated"
         );
     }
 
-    // A single non-throwing pointer swap publishes
-    // all exchange and accounting changes together.
-
-    state_->exchange->transfer_history_to(
-        *staged->exchange,
-        order.id
+    static_assert(
+        std::is_nothrow_move_assignable_v<Ledger>
     );
 
-    state_.swap(staged);
+    static_assert(
+        std::is_nothrow_move_assignable_v<ReservationBook>
+    );
+
+    // Exchange commit prepares allocations before applying
+    // fills. Publishing the financial state cannot throw.
+
+    state_->exchange->commit_limit(order, trades);
+
+    state_->ledger = std::move(ledger);
+    state_->reservations = std::move(reservations);
 
     return trades;
 }

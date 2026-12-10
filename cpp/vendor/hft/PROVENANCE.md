@@ -64,3 +64,10 @@ cpp/src/exchange_transaction.cpp.
 
 The upstream public matching and cancellation algorithms
 remain unchanged.
+
+MarketMind additionally implements private read-only matching
+preview and prepared in-place exchange mutation in
+cpp/src/exchange_execution.cpp.
+
+The original public submission algorithm is retained as a
+behavioral reference for differential testing.
