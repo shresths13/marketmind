@@ -272,3 +272,17 @@ if(BUILD_TESTING)
 
     add_test(NAME checkpoint_tests COMMAND checkpoint_tests)
 endif()
+
+add_executable(market_benchmark
+    benchmarks/benchmark_market.cpp
+)
+
+target_link_libraries(market_benchmark PRIVATE
+    marketmind_simulation
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(market_benchmark PRIVATE
+        -Wall -Wextra -Wpedantic
+    )
+endif()
