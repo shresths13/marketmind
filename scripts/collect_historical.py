@@ -41,6 +41,12 @@ def main():
         default=100,
     )
 
+    parser.add_argument(
+        "--adjustment",
+        choices=("raw", "split"),
+        default="raw",
+    )
+
     args = parser.parse_args()
 
     key = os.environ.get("APCA_API_KEY_ID") or (
@@ -58,6 +64,7 @@ def main():
         key,
         secret,
         timeframe=args.timeframe,
+        adjustment=args.adjustment,
         max_pages=args.max_pages,
     )
 
@@ -84,7 +91,7 @@ def main():
     print(f"Saved locally: {path}")
 
     print("\nHistorical backfill, not live observation.")
-    print("Raw prices; corporate actions not adjusted.")
+    print(f"Price adjustment: {args.adjustment}")
 
 
 if __name__ == "__main__":

@@ -59,6 +59,7 @@ def download_bars(
     key,
     secret,
     timeframe="1Day",
+    adjustment="raw",
     max_pages=100,
     fetcher=fetch_json,
     sleeper=time.sleep,
@@ -80,6 +81,9 @@ def download_bars(
     if timeframe not in {"1Day", "5Min", "1Min"}:
         raise ValueError("Unsupported timeframe")
 
+    if adjustment not in {"raw", "split"}:
+        raise ValueError("Unsupported price adjustment")
+
     start_ns = timestamp_ns(start)
     end_ns = timestamp_ns(end)
 
@@ -98,7 +102,7 @@ def download_bars(
         "start": start,
         "end": end,
         "feed": "iex",
-        "adjustment": "raw",
+        "adjustment": adjustment,
         "asof": "-",
         "currency": "USD",
         "sort": "asc",
