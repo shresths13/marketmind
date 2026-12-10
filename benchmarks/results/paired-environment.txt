@@ -1,0 +1,19 @@
+Baseline revision: e12dfac9eb4cdcea43376f732c6589ff95c53253
+Optimized revision: bac2a0c922a1d6f4ac2099c277967613a9f7b6e9
+UTC timestamp: 2026-12-10T03:23:22Z
+Paired runs: 6
+
+arm64
+ProductName:		macOS
+ProductVersion:		26.6
+BuildVersion:		25G72
+Mac17,5
+6
+8589934592
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+Target: arm64-apple-darwin25.6.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+cmake version 4.5.1
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).

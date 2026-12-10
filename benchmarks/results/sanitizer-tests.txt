@@ -1,0 +1,21 @@
+Test project /var/folders/g9/c2qmcgns7g1dwyxr3nflsrwm0000gn/T/marketmind-ab.Hv7ZCm/sanitizer-build
+    Start 1: exchange_regression_tests
+1/8 Test #1: exchange_regression_tests ........   Passed    0.72 sec
+    Start 2: scheduler_tests
+2/8 Test #2: scheduler_tests ..................   Passed    0.29 sec
+    Start 3: ledger_tests
+3/8 Test #3: ledger_tests .....................   Passed    0.24 sec
+    Start 4: reservation_tests
+4/8 Test #4: reservation_tests ................   Passed    0.24 sec
+    Start 5: exchange_snapshot_tests
+5/8 Test #5: exchange_snapshot_tests ..........   Passed    0.24 sec
+    Start 6: market_tests
+6/8 Test #6: market_tests .....................   Passed    0.25 sec
+    Start 7: simulation_tests
+7/8 Test #7: simulation_tests .................   Passed    0.25 sec
+    Start 8: checkpoint_tests
+8/8 Test #8: checkpoint_tests .................   Passed    0.26 sec
+
+100% tests passed out of 8
+
+Total Test time (real) =   2.50 sec
