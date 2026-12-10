@@ -74,3 +74,59 @@ Do not use the live journal's recent SEC observations
 as historical model inputs before their recorded availability.
 
 No real-money trading or profitability claims.
+
+## Initial model configuration
+
+Fixed 60/20/20 chronological date partitions.
+
+The model candidates are:
+
+- Five-session historical volatility.
+- Twenty-session historical volatility.
+- Standardized Ridge regression, alpha 10.
+- Histogram gradient boosting with 150 iterations.
+- Random forest with 200 trees and maximum depth 8.
+
+Random seed: 42.
+
+Model selection uses aggregate validation MAE.
+The stronger historical baseline is also selected using
+validation MAE, not test performance.
+
+After selection, learned models are refitted on all
+eligible pre-test observations with completed labels.
+
+All fixed candidates are evaluated on the held-out test
+partition. The selected model remains frozen.
+
+## Metrics
+
+MAE and RMSE are calculated in daily volatility units
+and displayed in basis points.
+
+QLIKE compares realized and forecast variance, using
+a volatility floor of 0.000001 for numerical stability.
+
+Report per-instrument errors and pooled errors.
+
+An improvement percentage is measured relative to the
+validation-selected historical baseline.
+
+## Statistical limitations
+
+Forecast labels overlap across successive dates.
+
+Instruments also share market-wide shocks.
+
+Therefore, individual rows cannot be treated as
+independent observations for significance tests.
+
+The initial experiment reports descriptive errors only.
+Date-block resampling and walk-forward evaluation
+are separate robustness experiments.
+
+Once inspected, the held-out test partition must not
+be reused as an untouched test set for new model tuning.
+
+Individual forecasts and provider-derived feature data
+remain in ignored local artifacts.
