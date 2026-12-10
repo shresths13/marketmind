@@ -44,3 +44,14 @@ public release.
 Subsequent changes to imported components must be documented.
 The original revision remains the reference for provenance and
 behavioral comparison.
+
+## MarketMind modifications
+
+Extended the upstream order book interface with logical state
+capture and restoration.
+
+The implementation lives in cpp/src/exchange_snapshot.cpp.
+The original matching and cancellation algorithms are unchanged.
+
+New regression tests validate FIFO preservation, historical ID
+preservation, independent memory ownership, and restored indices.

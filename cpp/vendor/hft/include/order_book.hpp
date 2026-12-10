@@ -2,6 +2,7 @@
 
 #include "order.hpp"
 #include <list>
+#include <memory>
 #include <functional>
 #include <map>
 #include <optional>
@@ -18,9 +19,20 @@ struct PriceLevel {
     std::size_t order_count;
 };
 
+struct OrderBookSnapshot {
+    std::vector<Order> resting_orders;
+    std::vector<OrderId> seen_ids;
+};
+
 class OrderBook {
 public:
     OrderBook() = default;
+
+    [[nodiscard]] OrderBookSnapshot snapshot() const;
+
+    [[nodiscard]] static std::unique_ptr<OrderBook>
+    from_snapshot(const OrderBookSnapshot& state);
+
     OrderBook(const OrderBook&) = delete;
     OrderBook& operator=(const OrderBook&) = delete;
     std::vector<Trade> submit(Order order);

@@ -161,3 +161,22 @@ if(BUILD_TESTING)
         COMMAND reservation_tests
     )
 endif()
+
+target_sources(marketmind_exchange PRIVATE
+    cpp/src/exchange_snapshot.cpp
+)
+
+if(BUILD_TESTING)
+    add_executable(exchange_snapshot_tests
+        cpp/tests/test_exchange_snapshot.cpp
+    )
+
+    target_link_libraries(exchange_snapshot_tests PRIVATE
+        marketmind_exchange
+    )
+
+    add_test(
+        NAME exchange_snapshot_tests
+        COMMAND exchange_snapshot_tests
+    )
+endif()
