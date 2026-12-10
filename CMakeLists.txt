@@ -92,3 +92,39 @@ if(BUILD_TESTING)
 
     add_test(NAME scheduler_tests COMMAND scheduler_tests)
 endif()
+
+add_library(marketmind_ledger STATIC
+    cpp/src/ledger.cpp
+)
+
+target_link_libraries(marketmind_ledger PUBLIC
+    marketmind_runtime
+)
+
+set_target_properties(marketmind_ledger PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(marketmind_ledger PRIVATE
+        -Wall -Wextra -Wpedantic
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(ledger_tests
+        cpp/tests/test_ledger.cpp
+    )
+
+    target_link_libraries(ledger_tests PRIVATE
+        marketmind_ledger
+    )
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(ledger_tests PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+    endif()
+
+    add_test(NAME ledger_tests COMMAND ledger_tests)
+endif()
