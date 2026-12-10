@@ -216,3 +216,33 @@ if(BUILD_TESTING)
 
     add_test(NAME market_tests COMMAND market_tests)
 endif()
+
+add_library(marketmind_simulation STATIC
+    cpp/src/simulation.cpp
+)
+
+target_link_libraries(marketmind_simulation PUBLIC
+    marketmind_market
+)
+
+set_target_properties(marketmind_simulation PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(marketmind_simulation PRIVATE
+        -Wall -Wextra -Wpedantic
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(simulation_tests
+        cpp/tests/test_simulation.cpp
+    )
+
+    target_link_libraries(simulation_tests PRIVATE
+        marketmind_simulation
+    )
+
+    add_test(NAME simulation_tests COMMAND simulation_tests)
+endif()

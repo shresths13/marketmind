@@ -50,6 +50,15 @@ public:
 
     [[nodiscard]] std::optional<Event> pop_next();
 
+    [[nodiscard]] std::optional<Event> peek_next() const {
+        if (queue_.empty()) {
+            return std::nullopt;
+        }
+
+        return queue_.top();
+    }
+
+
     [[nodiscard]] Timestamp now() const noexcept {
         return last_key_ ? last_key_->timestamp : 0;
     }
