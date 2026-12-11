@@ -175,3 +175,70 @@ class PaperExecution(PaperBroker):
             "status": result.get("status"),
         })
         return result
+
+
+    def cancel_order(self, client_id, *, confirmed=False):
+        from uuid import UUID
+
+        self.validate_client_id(client_id)
+
+        if confirmed is not True:
+            raise OrderRiskError("Explicit cancellation confirmation required")
+
+        if not self.ledger.history(client_id):
+            raise OrderRiskError("Order not owned by local ledger")
+
+        order = self.reconcile(client_id)
+
+        if order.get("status") not in (
+            "new", "accepted", "pending_new",
+            "partially_filled",
+        ):
+            raise OrderRiskError(
+                "Order is not in a supported cancellable state"
+            )
+
+        try:
+            broker_id = str(UUID(str(order.get("id"))))
+        except (ValueError, TypeError):
+            raise BrokerError("Invalid broker order ID") from None
+
+        self.ledger.record(client_id, "CANCEL_ATTEMPTED", {
+            "broker_id": broker_id,
+        })
+
+        request = Request(
+            "https://paper-api.alpaca.markets/v2/orders/" + broker_id,
+            headers=self._headers,
+            method="DELETE",
+        )
+
+        try:
+            with self._opener.open(
+                request, timeout=15
+            ) as response:
+                if response.getcode() != 204:
+                    raise ValueError("Unexpected cancellation response")
+
+        except HTTPError as exc:
+            self.ledger.record(client_id, "CANCEL_HTTP_ERROR", {
+                "status_code": exc.code,
+            })
+            raise BrokerError(
+                f"Cancellation HTTP {exc.code}; reconcile {client_id}"
+            ) from None
+
+        except (OSError, ValueError):
+            self.ledger.record(client_id, "CANCEL_UNCERTAIN")
+            raise BrokerError(
+                f"Cancellation outcome uncertain; reconcile {client_id}"
+            ) from None
+
+        self.ledger.record(client_id, "CANCEL_REQUEST_ACCEPTED")
+
+        return {
+            "client_order_id": client_id,
+            "broker_id": broker_id,
+            "status": "cancel_request_accepted",
+            "reconciliation_required": True,
+        }
