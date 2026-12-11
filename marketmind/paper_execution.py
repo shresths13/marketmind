@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 from uuid import uuid4
 
 from marketmind.paper_broker import PaperBroker, BrokerError
+from marketmind.paper_ledger import ExecutionLedger
 
 
 class OrderRiskError(ValueError):
@@ -19,8 +20,9 @@ class PaperExecution(PaperBroker):
     MAX_QUANTITY = 10
     MAX_NOTIONAL = Decimal("1000.00")
 
-    def __init__(self):
+    def __init__(self, ledger_path=None):
         super().__init__()
+        self.ledger = ExecutionLedger(ledger_path)
         self._attempted = set()
 
     @staticmethod
@@ -120,6 +122,11 @@ class PaperExecution(PaperBroker):
             method="POST",
         )
 
+        if not self.ledger.claim(payload):
+            raise OrderRiskError(
+                "Persistent duplicate order blocked; reconcile first"
+            )
+
         self._attempted.add(client_id)
 
         try:
@@ -135,14 +142,22 @@ class PaperExecution(PaperBroker):
             ):
                 raise ValueError("Unexpected order response")
 
+            self.ledger.record(client_id, "BROKER_RESPONSE", {
+                "broker_id": result["id"],
+                "status": result.get("status"),
+            })
             return result
 
         except HTTPError as exc:
+            self.ledger.record(client_id, "HTTP_ERROR", {
+                "status_code": exc.code,
+            })
             raise BrokerError(
                 f"Order HTTP {exc.code}; reconcile {client_id}"
             ) from None
 
         except (URLError, TimeoutError, ValueError):
+            self.ledger.record(client_id, "UNCERTAIN")
             raise BrokerError(
                 f"Order outcome uncertain; reconcile {client_id}"
             ) from None
@@ -150,4 +165,13 @@ class PaperExecution(PaperBroker):
     def reconcile(self, client_id):
         self.validate_client_id(client_id)
         query = urlencode({"client_order_id": client_id})
-        return self._get("/v2/orders:by_client_order_id?" + query)
+        result = self._get("/v2/orders:by_client_order_id?" + query)
+        if not isinstance(result, dict) or (
+            result.get("client_order_id") != client_id
+        ):
+            raise BrokerError("Invalid reconciliation response")
+        self.ledger.record(client_id, "RECONCILED", {
+            "broker_id": result.get("id"),
+            "status": result.get("status"),
+        })
+        return result

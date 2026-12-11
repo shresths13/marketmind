@@ -1,4 +1,6 @@
 import io
+import tempfile
+from pathlib import Path
 import json
 import os
 import unittest
@@ -25,7 +27,10 @@ class TestPaperExecution(unittest.TestCase):
         credentials.start()
         self.addCleanup(credentials.stop)
 
-        self.broker = PaperExecution()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.ledger_path = Path(temporary.name) / "test.sqlite3"
+        self.broker = PaperExecution(self.ledger_path)
         self.client_id = self.broker.new_client_order_id()
 
         account = patch.object(
@@ -234,6 +239,69 @@ class TestPaperExecution(unittest.TestCase):
             "https://paper-api.alpaca.markets/v2/orders:"
             "by_client_order_id?client_order_id="
             + self.client_id,
+        )
+
+
+
+    def test_persistent_duplicate_after_restart(self):
+        self.respond(self.accepted_order())
+        self.submit()
+
+        restarted = PaperExecution(self.ledger_path)
+
+        with patch.object(
+            restarted, "account",
+            return_value=self.account.return_value,
+        ), patch.object(
+            restarted._opener, "open",
+            side_effect=AssertionError("Duplicate reached broker"),
+        ) as transport:
+            with self.assertRaises(OrderRiskError):
+                restarted.submit_buy(
+                    "AAPL", 1, "150.00", self.client_id,
+                    confirmed=True,
+                )
+
+            transport.assert_not_called()
+
+    def test_successful_order_audit(self):
+        self.respond(self.accepted_order())
+        self.submit()
+
+        history = self.broker.ledger.history(self.client_id)
+        self.assertEqual(
+            [event["event_type"] for event in history],
+            ["ATTEMPTED", "BROKER_RESPONSE"],
+        )
+        self.assertEqual(
+            history[-1]["detail"]["status"], "accepted"
+        )
+
+    def test_uncertain_order_audit(self):
+        self.transport.side_effect = TimeoutError()
+
+        with self.assertRaises(BrokerError):
+            self.submit()
+
+        history = self.broker.ledger.history(self.client_id)
+        self.assertEqual(
+            [event["event_type"] for event in history],
+            ["ATTEMPTED", "UNCERTAIN"],
+        )
+
+    def test_reconciliation_audit(self):
+        self.transport.side_effect = TimeoutError()
+
+        with self.assertRaises(BrokerError):
+            self.submit()
+
+        self.respond(self.accepted_order())
+        self.broker.reconcile(self.client_id)
+
+        history = self.broker.ledger.history(self.client_id)
+        self.assertEqual(
+            [event["event_type"] for event in history],
+            ["ATTEMPTED", "UNCERTAIN", "RECONCILED"],
         )
 
 
