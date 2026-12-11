@@ -203,9 +203,10 @@ class PaperExecution(PaperBroker):
         except (ValueError, TypeError):
             raise BrokerError("Invalid broker order ID") from None
 
-        self.ledger.record(client_id, "CANCEL_ATTEMPTED", {
-            "broker_id": broker_id,
-        })
+        if not self.ledger.claim_cancellation(client_id, broker_id):
+            raise OrderRiskError(
+                "Cancellation already attempted; reconcile first"
+            )
 
         request = Request(
             "https://paper-api.alpaca.markets/v2/orders/" + broker_id,

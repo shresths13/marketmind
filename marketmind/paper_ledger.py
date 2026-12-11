@@ -111,3 +111,32 @@ class ExecutionLedger:
             }
             for row in rows
         ]
+
+
+    def claim_cancellation(self, client_id, broker_id):
+        try:
+            with closing(self.connect()) as db, db:
+                result = db.execute(
+                    """
+                    INSERT INTO events
+                        (client_id, event_type, detail)
+                    SELECT client_id, 'CANCEL_ATTEMPTED', ?
+                    FROM orders
+                    WHERE client_id = ?
+                    AND NOT EXISTS (
+                        SELECT 1 FROM events
+                        WHERE client_id = ?
+                        AND event_type = 'CANCEL_ATTEMPTED'
+                    )
+                    """,
+                    (
+                        json.dumps({"broker_id": broker_id}),
+                        client_id,
+                        client_id,
+                    ),
+                )
+                return result.rowcount == 1
+        except sqlite3.Error:
+            raise BrokerError(
+                "Cancellation ledger unavailable"
+            ) from None
