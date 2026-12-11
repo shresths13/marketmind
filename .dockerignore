@@ -32,3 +32,14 @@
 **/artifacts/
 **/.venv/
 **/.git/
+
+# Brokerage secrets and private runtime data
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.sqlite3*
+**/.marketmind/
+data/raw/

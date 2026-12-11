@@ -25,12 +25,19 @@ services:
       - -m
       - streamlit
       - run
-      - marketmind/ui/app.py
+      - marketmind/ui/terminal.py
       - --server.address=0.0.0.0
       - --server.port=8502
       - --server.headless=true
     ports:
       - "127.0.0.1:8503:8502"
+    environment:
+      HOME: /home/marketmind
+      MARKETMIND_PAPER_KEY: "${MARKETMIND_PAPER_KEY:-}"
+      MARKETMIND_PAPER_SECRET: "${MARKETMIND_PAPER_SECRET:-}"
+      MARKETMIND_ENABLE_PAPER_ORDERS: "${MARKETMIND_ENABLE_PAPER_ORDERS:-0}"
+    volumes:
+      - paper-ledger:/home/marketmind/.marketmind
     init: true
     security_opt:
       - no-new-privileges:true
@@ -42,3 +49,6 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+volumes:
+  paper-ledger:

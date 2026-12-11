@@ -83,6 +83,9 @@ COPY --from=build \
 
 ENV PYTHONPATH=/opt/marketmind/native:/opt/marketmind
 
+RUN install -d -m 700 -o 10001 -g 10001 \
+    /home/marketmind/.marketmind/paper
+
 USER 10001:10001
 
 EXPOSE 8000 8502
