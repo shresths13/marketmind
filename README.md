@@ -35,6 +35,61 @@ execution trajectories.
 *Deterministic financial AI replay with interactive decision-level
 intervention and independent native checkpoint restoration.*
 
+
+## Broker-connected paper trading
+
+MarketMind extends its native financial AI research
+environment with an integrated Alpaca Paper Trading
+terminal, supporting broker-connected portfolio monitoring
+and explicitly confirmed virtual order execution.
+
+### Brokerage engineering
+
+- Account equity, cash, buying power and position monitoring.
+- Risk-controlled limit-order submission and cancellation.
+- Persistent SQLite execution ledger and lifecycle auditing.
+- Restart-safe and concurrent order deduplication using a shared ledger.
+- Broker-side reconciliation of uncertain order outcomes.
+- Paper-only endpoint, sanitized errors and optional credentials.
+- Unified research and brokerage navigation.
+
+### Verified brokerage lifecycle
+
+| Validation | Observed result |
+|---|---|
+| External paper brokerage authentication | Passed |
+| Order submission | Accepted |
+| Broker reconciliation | Successful |
+| Cancellation request | Accepted |
+| Final order status | Canceled |
+| Filled shares | 0 |
+| Persistent audit events | 7 |
+| Real capital used | $0 |
+
+The December 11, 2026 validation used a deliberately
+low-priced virtual limit order to verify submission,
+reconciliation and cancellation rather than profitability.
+
+### Release verification
+
+- 204 passing Python regression tests, including
+  42 brokerage and interface tests.
+- 30 concurrent HTTP deployment requests passed.
+- Non-root Docker runtime.
+- Persistent storage verified across container recreation.
+- Cross-platform GitHub Actions validation passed.
+
+Paper brokerage remains optional. Research functionality
+does not require brokerage credentials, and interactive
+order execution is disabled by default.
+
+See the [brokerage architecture, configuration and limitations](docs/PAPER_BROKERAGE.md).
+
+The original research architecture and technical report
+describe the native simulation and experimental research
+subsystem. Broker-reported paper orders are separate
+from native simulated research fills.
+
 ## Research highlights
 
 | Metric | Experimental result |
@@ -47,7 +102,7 @@ intervention and independent native checkpoint restoration.*
 | Counterfactual rollouts | 10,366 |
 | Adversarial scenario evaluations | 5,000 |
 | Held-out volatility MAE improvement | 13.42% |
-| Python regression tests at validated revision | 162 |
+| Python regression tests at validated revision | 204 |
 | CTest targets | 10 |
 | Hosted cross-platform CI jobs | 5/5 passed |
 
@@ -212,7 +267,7 @@ docker compose ps
 
 | Service | Local address |
 |---|---|
-| Interactive Time Machine | http://127.0.0.1:8503 |
+| Unified research and brokerage terminal | http://127.0.0.1:8503 |
 | REST API | http://127.0.0.1:8001 |
 | Interactive API documentation | http://127.0.0.1:8001/docs |
 
