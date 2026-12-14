@@ -379,3 +379,12 @@ University of Massachusetts Amherst.
 
 [GitHub](https://github.com/shresths13) |
 [LinkedIn](https://www.linkedin.com/in/shresthsingh/)
+
+## Copyright
+
+Copyright © 2026 Shresth Singh. All rights reserved.
+
+MarketMind is publicly available for portfolio and
+technical evaluation purposes. No open-source license
+is granted. Third-party materials remain subject to
+their respective terms.
