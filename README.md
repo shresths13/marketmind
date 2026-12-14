@@ -1,5 +1,13 @@
 # MARKETMIND
 
+
+## Product Demonstration
+
+[▶ Watch the MarketMind demo (55 seconds)](docs/demo/MarketMind_Demo.mp4)
+
+The demonstration showcases interactive counterfactual execution analysis, native C++ execution evidence, and broker-connected Alpaca paper trading with virtual capital.
+
+
 ### Financial AI Reliability Laboratory
 
 **High-performance native simulation. Quantitative intelligence.
